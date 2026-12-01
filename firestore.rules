@@ -1,0 +1,811 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {uid} (matches Firebase Auth UID)
+    // Fields:
+    //   - uid: string (required, immutable, matches doc ID)
+    //   - email: string (required, immutable)
+    //   - displayName: string (required, 1..100 chars)
+    //   - role: string (required, enum: super_admin, admin, it_staff, campus_manager, inventory_staff, viewer)
+    //   - campusIds: list<string> (required, max 50)
+    //   - departmentIds: list<string> (required, max 50)
+    //   - isActive: bool (required)
+    //   - createdAt: timestamp (optional, immutable)
+    //   - updatedAt: timestamp (optional)
+    //   - lastLoginAt: timestamp (optional)
+    //
+    // Collection: campuses
+    // Document ID: {campusId}
+    // Fields:
+    //   - id: string (optional/required, 1..100 chars)
+    //   - code: string (required, 1..50 chars)
+    //   - name: string (required, 1..200 chars)
+    //   - address: string (optional, max 500 chars)
+    //   - description: string (optional, max 1000 chars)
+    //   - manager: string (optional, max 100 chars)
+    //   - phone: string (optional, max 30 chars)
+    //   - isActive: bool (required)
+    //   - createdAt, updatedAt: timestamp (optional)
+    //
+    // Collection: departments
+    // Document ID: {departmentId}
+    // Fields:
+    //   - code: string (required, 1..50 chars)
+    //   - name: string (required, 1..200 chars)
+    //   - campusId: string (optional, 0..100 chars; may be "" when campusIds is empty/shared)
+    //   - campusIds: list<string> (optional, max 50; empty means shared across all campuses)
+    //   - departmentType: string (required, enum: Faculty, Department, Center, Office, Other)
+    //   - manager, description: string (optional)
+    //   - isActive: bool (required)
+    //   - createdAt, updatedAt: timestamp (optional)
+    //
+    // Collection: rooms
+    // Document ID: {roomId}
+    // Fields:
+    //   - code: string (required, 1..50 chars)
+    //   - name: string (required, 1..200 chars)
+    //   - campusId: string (optional, 0..100 chars; may be "" when campusIds is empty/shared)
+    //   - campusIds: list<string> (optional, max 50; empty means shared across all campuses)
+    //   - roomType: string (required, enum: Office, Classroom, ComputerLab, MeetingRoom, Workshop, Storage, Other)
+    //   - departmentId, building, floor, description: string (optional)
+    //   - isActive: bool (required)
+    //   - createdAt, updatedAt: timestamp (optional)
+    //
+    // Collection: employees
+    // Document ID: {employeeId}
+    // Fields:
+    //   - employeeCode: string (required, 1..50 chars)
+    //   - fullName: string (required, 1..150 chars)
+    //   - campusId: string (required, 1..100 chars)
+    //   - departmentId: string (required, 1..100 chars)
+    //   - title, email, phone, notes: string (optional)
+    //   - isActive: bool (required)
+    //   - createdAt, updatedAt: timestamp (optional)
+    //
+    // Collection: assets
+    // Document ID: {assetId}
+    // Fields:
+    //   - assetCode: string (required, 1..50 chars)
+    //   - assetName: string (required, 1..200 chars)
+    //   - assetType: string (required, valid AssetType enum)
+    //   - campusId: string (required, 1..100 chars)
+    //   - assetStatus: string (required, valid AssetStatus enum)
+    //   - conditionStatus: string (required, valid ConditionStatus enum)
+    //   - isActive: bool (required)
+    //   - isArchived: bool (required)
+    //   - Hardware, financial, assignment, and metadata optional fields
+    //
+    // Collection: asset_components
+    // Document ID: {componentId}
+    // Fields:
+    //   - parentAssetId: string (required, 1..100 chars)
+    //   - childAssetId: string (required, 1..100 chars)
+    //   - relationshipType: string (required, 1..100 chars)
+    //   - notes: string (optional, max 1000 chars)
+    //   - createdAt, updatedAt: timestamp (optional)
+    //
+    // Collection: asset_assignments
+    // Document ID: {assignmentId}
+    // Fields:
+    //   - assetId: string (required, 1..100 chars)
+    //   - employeeId: string (required, 1..100 chars)
+    //   - campusId: string (required, 1..100 chars)
+    //   - assignmentStatus: string (required, enum: Active, Returned, Transferred)
+    //   - assignedDate: string (required, 1..50 chars)
+    //   - Optional metadata fields
+    //
+    // Collection: maintenance_tickets
+    // Document ID: {ticketId}
+    // Fields:
+    //   - ticketCode: string (required, 1..50 chars)
+    //   - assetId: string (required, 1..100 chars)
+    //   - campusId: string (required, 1..100 chars)
+    //   - reportedBy: string (required, max 150 chars)
+    //   - issueTitle: string (required, 1..200 chars)
+    //   - priority: string (required, enum: Low, Medium, High, Critical)
+    //   - ticketStatus: string (required, enum: Open, Pending, InProgress, WaitingParts, Resolved, Unrepairable, Closed)
+    //   - reportedAt: string (required, 1..50 chars)
+    //   - Optional diagnosis/solution/cost/notes fields
+    //
+    // Collection: inventory_sessions
+    // Document ID: {sessionId}
+    // Fields:
+    //   - sessionCode: string (required, 1..50 chars)
+    //   - title: string (required, 1..200 chars)
+    //   - campusIds: list<string> (required, max 50)
+    //   - departmentIds: list<string> (optional, max 100)
+    //   - status: string (required, enum: Draft, InProgress, Completed, Cancelled)
+    //   - startedAt: string (required, 1..50 chars)
+    //   - createdBy: string (required, max 100 chars)
+    //
+    // Collection: inventory_records
+    // Document ID: {recordId}
+    // Fields:
+    //   - sessionId: string (required, 1..100 chars)
+    //   - assetId: string (required, 1..100 chars)
+    //   - expectedLocation: string (required, max 200 chars)
+    //   - inventoryStatus: string (required, enum: Verified, NotFound, WrongLocation, WrongEmployee, Damaged, Unverified)
+    //   - campusId, assetCode, assetName, actualLocation, expectedEmployee, actualEmployee, scannedAt, scannedBy, condition, notes (optional)
+    //
+    // Collection: activity_logs
+    // Document ID: {logId}
+    // Fields:
+    //   - userId: string (required, immutable, must equal request.auth.uid)
+    //   - userName: string (required, max 150 chars)
+    //   - action: string (required, 1..100 chars)
+    //   - module: string (required, 1..100 chars)
+    //   - description: string (required, 1..1000 chars)
+    //   - targetId, targetName, metadata, timestamp (optional)
+    //
+    // Collection: asset_categories
+    // Document ID: {categoryId}
+    // Fields:
+    //   - code, name, assetType, prefix, isActive (required)
+    //   - description (optional)
+    //
+    // Collection: settings
+    // Document ID: 'system' | 'counter_*'
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function userDocPath() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+
+    function hasUserProfile() {
+      return isAuthenticated() && exists(userDocPath());
+    }
+
+    function getUserData() {
+      return get(userDocPath()).data;
+    }
+
+    function isBootstrapSuperAdmin() {
+      return isAuthenticated() &&
+        request.auth.token.email == 'trongnghia@nsg.edu.vn';
+    }
+
+    function isActiveUser() {
+      return isBootstrapSuperAdmin() || (hasUserProfile() && getUserData().isActive == true);
+    }
+
+    function getUserRole() {
+      return getUserData().role;
+    }
+
+    function isSuperAdmin() {
+      return isBootstrapSuperAdmin() || (isActiveUser() && getUserRole() == 'super_admin');
+    }
+
+    function isAdmin() {
+      return isSuperAdmin() || (isActiveUser() && getUserRole() in ['super_admin', 'admin']);
+    }
+
+    function isItStaff() {
+      return isSuperAdmin() || (isActiveUser() && getUserRole() in ['super_admin', 'admin', 'it_staff']);
+    }
+
+    function isCampusManager() {
+      return isActiveUser() && getUserRole() == 'campus_manager';
+    }
+
+    function isInventoryStaff() {
+      return isActiveUser() && getUserRole() == 'inventory_staff';
+    }
+
+    function hasCampusAccess(campusId) {
+      return isItStaff() ||
+        (isCampusManager() && (
+          !('campusIds' in getUserData()) ||
+          getUserData().campusIds.size() == 0 ||
+          campusId in getUserData().campusIds
+        ));
+    }
+
+    function hasCampusesAccess(campusIds) {
+      return isItStaff() ||
+        (isCampusManager() && (
+          !('campusIds' in getUserData()) ||
+          getUserData().campusIds.size() == 0 ||
+          (campusIds.size() > 0 && getUserData().campusIds.hasAll(campusIds))
+        ));
+    }
+
+    function hasSharedOrMultiCampusAccess(data) {
+      return isItStaff() ||
+        (isCampusManager() && (
+          !('campusIds' in getUserData()) ||
+          getUserData().campusIds.size() == 0 ||
+          ('campusId' in data && data.campusId is string && data.campusId.size() > 0 && hasCampusAccess(data.campusId)) ||
+          ('campusIds' in data && data.campusIds is list && (
+            data.campusIds.size() == 0 ||
+            data.campusIds.hasAny(getUserData().campusIds)
+          ))
+        ));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    function isValidOptionalNumber(field) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        (request.resource.data[field] is number && request.resource.data[field] >= 0);
+    }
+
+    function isValidOptionalBool(field) {
+      return !(field in request.resource.data) ||
+        request.resource.data[field] == null ||
+        request.resource.data[field] is bool;
+    }
+
+    function isValidList(list, maxSize) {
+      return list is list && list.size() <= maxSize;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidRole(role) {
+      return role in ['super_admin', 'admin', 'it_staff', 'campus_manager', 'inventory_staff', 'viewer'];
+    }
+
+    function isValidUser(data, uid) {
+      return hasRequiredFields(['uid', 'email', 'displayName', 'role', 'campusIds', 'departmentIds', 'isActive']) &&
+        hasOnlyAllowedFields(['uid', 'email', 'displayName', 'role', 'campusIds', 'departmentIds', 'isActive', 'createdAt', 'updatedAt', 'lastLoginAt']) &&
+        data.uid == uid &&
+        data.email is string && data.email.size() <= 200 &&
+        validStringLength('displayName', 1, 100) &&
+        isValidRole(data.role) &&
+        isValidList(data.campusIds, 50) &&
+        isValidList(data.departmentIds, 50) &&
+        data.isActive is bool;
+    }
+
+    function isValidCampus(data) {
+      return hasRequiredFields(['code', 'name', 'isActive']) &&
+        hasOnlyAllowedFields(['id', 'code', 'name', 'address', 'description', 'manager', 'phone', 'isActive', 'createdAt', 'updatedAt']) &&
+        isValidOptionalString('id', 1, 100) &&
+        validStringLength('code', 1, 50) &&
+        validStringLength('name', 1, 200) &&
+        isValidOptionalString('address', 0, 500) &&
+        isValidOptionalString('description', 0, 1000) &&
+        isValidOptionalString('manager', 0, 100) &&
+        isValidOptionalString('phone', 0, 30) &&
+        data.isActive is bool;
+    }
+
+    function isValidDepartment(data) {
+      return hasRequiredFields(['code', 'name', 'departmentType', 'isActive']) &&
+        hasOnlyAllowedFields(['id', 'code', 'name', 'campusId', 'campusIds', 'departmentType', 'manager', 'description', 'isActive', 'createdAt', 'updatedAt']) &&
+        isValidOptionalString('id', 1, 100) &&
+        validStringLength('code', 1, 50) &&
+        validStringLength('name', 1, 200) &&
+        isValidOptionalString('campusId', 0, 100) &&
+        (!('campusIds' in data) || data.campusIds == null || isValidList(data.campusIds, 50)) &&
+        data.departmentType in ['Faculty', 'Department', 'Center', 'Office', 'Other'] &&
+        isValidOptionalString('manager', 0, 100) &&
+        isValidOptionalString('description', 0, 1000) &&
+        data.isActive is bool;
+    }
+
+    function isValidRoom(data) {
+      return hasRequiredFields(['code', 'name', 'roomType', 'isActive']) &&
+        hasOnlyAllowedFields(['id', 'code', 'name', 'campusId', 'campusIds', 'departmentId', 'building', 'floor', 'roomType', 'description', 'isActive', 'createdAt', 'updatedAt']) &&
+        isValidOptionalString('id', 1, 100) &&
+        validStringLength('code', 1, 50) &&
+        validStringLength('name', 1, 200) &&
+        isValidOptionalString('campusId', 0, 100) &&
+        (!('campusIds' in data) || data.campusIds == null || isValidList(data.campusIds, 50)) &&
+        data.roomType in ['Office', 'Classroom', 'ComputerLab', 'MeetingRoom', 'Workshop', 'Storage', 'Other'] &&
+        isValidOptionalString('departmentId', 0, 100) &&
+        isValidOptionalString('building', 0, 100) &&
+        isValidOptionalString('floor', 0, 50) &&
+        isValidOptionalString('description', 0, 1000) &&
+        data.isActive is bool;
+    }
+
+    function isValidEmployee(data) {
+      return hasRequiredFields(['employeeCode', 'fullName', 'campusId', 'departmentId', 'isActive']) &&
+        hasOnlyAllowedFields(['id', 'employeeCode', 'fullName', 'title', 'departmentId', 'campusId', 'email', 'phone', 'isActive', 'notes', 'createdAt', 'updatedAt']) &&
+        isValidOptionalString('id', 1, 100) &&
+        validStringLength('employeeCode', 1, 50) &&
+        validStringLength('fullName', 1, 150) &&
+        validStringLength('campusId', 1, 100) &&
+        validStringLength('departmentId', 0, 100) &&
+        isValidOptionalString('title', 0, 100) &&
+        isValidOptionalString('email', 0, 200) &&
+        isValidOptionalString('phone', 0, 30) &&
+        isValidOptionalString('notes', 0, 1000) &&
+        data.isActive is bool;
+    }
+
+    function isValidAssetType(assetType) {
+      return assetType in [
+        'DesktopComputer', 'Laptop', 'Monitor', 'Printer', 'Scanner',
+        'Server', 'NetworkDevice', 'UPS', 'Webcam', 'AudioDevice',
+        'Keyboard', 'Mouse', 'Other'
+      ];
+    }
+
+    function isValidAssetStatus(status) {
+      return status in [
+        'InUse', 'Spare', 'Repairing', 'Broken',
+        'LiquidationPending', 'Retired', 'Lost'
+      ];
+    }
+
+    function isValidConditionStatus(condition) {
+      return condition in ['Excellent', 'Good', 'Fair', 'Poor', 'Broken'];
+    }
+
+    function isValidAsset(data) {
+      return hasRequiredFields(['assetCode', 'assetName', 'assetType', 'campusId', 'assetStatus', 'conditionStatus', 'isActive', 'isArchived']) &&
+        validStringLength('assetCode', 1, 50) &&
+        validStringLength('assetName', 1, 200) &&
+        isValidAssetType(data.assetType) &&
+        validStringLength('campusId', 1, 100) &&
+        isValidAssetStatus(data.assetStatus) &&
+        isValidConditionStatus(data.conditionStatus) &&
+        data.isActive is bool &&
+        data.isArchived is bool &&
+        isValidOptionalString('categoryId', 0, 100) &&
+        isValidOptionalString('manufacturer', 0, 150) &&
+        isValidOptionalString('model', 0, 150) &&
+        isValidOptionalString('serialNumber', 0, 150) &&
+        isValidOptionalString('barcode', 0, 150) &&
+        isValidOptionalString('qrCodeUrl', 0, 500) &&
+        isValidOptionalString('departmentId', 0, 100) &&
+        isValidOptionalString('roomId', 0, 100) &&
+        isValidOptionalString('locationDescription', 0, 500) &&
+        isValidOptionalString('employeeId', 0, 100) &&
+        isValidOptionalString('employeeName', 0, 150) &&
+        isValidOptionalString('description', 0, 2000) &&
+        isValidOptionalString('notes', 0, 2000) &&
+        isValidOptionalString('lastInventoryAt', 0, 50) &&
+        isValidOptionalNumber('purchasePrice') &&
+        isValidOptionalNumber('cpuCores') &&
+        isValidOptionalNumber('cpuThreads') &&
+        isValidOptionalNumber('ramModules') &&
+        isValidOptionalNumber('sizeInch') &&
+        isValidOptionalNumber('pageCount') &&
+        isValidOptionalBool('colorCapability') &&
+        isValidOptionalBool('duplex') &&
+        isValidOptionalBool('networkEnabled') &&
+        (!('images' in data) || isValidList(data.images, 20)) &&
+        (!('storageDevices' in data) || isValidList(data.storageDevices, 16));
+    }
+
+    function isValidInventoryAssetUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastInventoryAt']) &&
+        validStringLength('lastInventoryAt', 1, 50);
+    }
+
+    function isValidAssetComponent(data) {
+      return hasRequiredFields(['parentAssetId', 'childAssetId', 'relationshipType']) &&
+        hasOnlyAllowedFields(['id', 'parentAssetId', 'childAssetId', 'relationshipType', 'notes', 'createdAt', 'updatedAt']) &&
+        validStringLength('parentAssetId', 1, 100) &&
+        validStringLength('childAssetId', 1, 100) &&
+        validStringLength('relationshipType', 1, 100) &&
+        isValidOptionalString('notes', 0, 1000);
+    }
+
+    function isValidAssetAssignment(data) {
+      return hasRequiredFields(['assetId', 'employeeId', 'campusId', 'assignedDate', 'assignmentStatus']) &&
+        hasOnlyAllowedFields(['id', 'assetId', 'assetCode', 'assetName', 'employeeId', 'employeeName', 'campusId', 'departmentId', 'roomId', 'assignedDate', 'returnedDate', 'assignedBy', 'receivedBy', 'assignmentStatus', 'reason', 'notes', 'createdAt']) &&
+        validStringLength('assetId', 1, 100) &&
+        validStringLength('employeeId', 1, 100) &&
+        validStringLength('campusId', 1, 100) &&
+        validStringLength('assignedDate', 1, 50) &&
+        data.assignmentStatus in ['Active', 'Returned', 'Transferred'] &&
+        isValidOptionalString('returnedDate', 0, 50) &&
+        isValidOptionalString('reason', 0, 500) &&
+        isValidOptionalString('notes', 0, 1000);
+    }
+
+    function isValidMaintenanceTicket(data) {
+      return hasRequiredFields(['ticketCode', 'assetId', 'campusId', 'reportedBy', 'issueTitle', 'priority', 'ticketStatus', 'reportedAt']) &&
+        hasOnlyAllowedFields([
+          'id', 'ticketCode', 'assetId', 'assetCode', 'assetName', 'campusId', 'departmentId',
+          'reportedBy', 'assignedTechnician', 'issueTitle', 'issueDescription', 'priority',
+          'ticketStatus', 'reportedAt', 'startedAt', 'completedAt', 'diagnosis', 'solution',
+          'partsUsed', 'cost', 'images', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        validStringLength('ticketCode', 1, 50) &&
+        validStringLength('assetId', 1, 100) &&
+        validStringLength('campusId', 1, 100) &&
+        validStringLength('reportedBy', 0, 150) &&
+        validStringLength('issueTitle', 1, 200) &&
+        data.priority in ['Low', 'Medium', 'High', 'Critical'] &&
+        data.ticketStatus in ['Open', 'Pending', 'InProgress', 'WaitingParts', 'Resolved', 'Unrepairable', 'Closed'] &&
+        validStringLength('reportedAt', 1, 50) &&
+        isValidOptionalString('issueDescription', 0, 2000) &&
+        isValidOptionalString('diagnosis', 0, 2000) &&
+        isValidOptionalString('solution', 0, 2000) &&
+        isValidOptionalString('partsUsed', 0, 1000) &&
+        isValidOptionalString('notes', 0, 2000) &&
+        isValidOptionalNumber('cost') &&
+        (!('images' in data) || isValidList(data.images, 20));
+    }
+
+    function isValidInventorySession(data) {
+      return hasRequiredFields(['sessionCode', 'title', 'campusIds', 'startedAt', 'createdBy', 'status']) &&
+        hasOnlyAllowedFields(['id', 'sessionCode', 'title', 'campusIds', 'departmentIds', 'startedAt', 'endedAt', 'createdBy', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+        validStringLength('sessionCode', 1, 50) &&
+        validStringLength('title', 1, 200) &&
+        isValidList(data.campusIds, 50) &&
+        (!('departmentIds' in data) || isValidList(data.departmentIds, 100)) &&
+        validStringLength('startedAt', 1, 50) &&
+        validStringLength('createdBy', 0, 100) &&
+        data.status in ['Draft', 'InProgress', 'Completed', 'Cancelled'] &&
+        isValidOptionalString('endedAt', 0, 50) &&
+        isValidOptionalString('notes', 0, 2000);
+    }
+
+    function isValidInventoryRecord(data) {
+      return hasRequiredFields(['sessionId', 'assetId', 'expectedLocation', 'inventoryStatus']) &&
+        hasOnlyAllowedFields([
+          'id', 'sessionId', 'assetId', 'assetCode', 'assetName', 'campusId',
+          'expectedLocation', 'actualLocation', 'expectedEmployee', 'actualEmployee',
+          'scannedAt', 'scannedBy', 'condition', 'inventoryStatus', 'notes'
+        ]) &&
+        validStringLength('sessionId', 1, 100) &&
+        validStringLength('assetId', 1, 100) &&
+        validStringLength('expectedLocation', 0, 200) &&
+        data.inventoryStatus in ['Verified', 'NotFound', 'WrongLocation', 'WrongEmployee', 'Damaged', 'Unverified'] &&
+        isValidOptionalString('campusId', 0, 100) &&
+        isValidOptionalString('assetCode', 0, 50) &&
+        isValidOptionalString('assetName', 0, 200) &&
+        isValidOptionalString('actualLocation', 0, 200) &&
+        isValidOptionalString('expectedEmployee', 0, 150) &&
+        isValidOptionalString('actualEmployee', 0, 150) &&
+        isValidOptionalString('scannedAt', 0, 50) &&
+        isValidOptionalString('scannedBy', 0, 150) &&
+        (!('condition' in data) || data.condition == null || isValidConditionStatus(data.condition)) &&
+        isValidOptionalString('notes', 0, 1000);
+    }
+
+    function isValidActivityLog(data) {
+      return hasRequiredFields(['userId', 'userName', 'action', 'module', 'description']) &&
+        hasOnlyAllowedFields(['id', 'userId', 'userName', 'action', 'module', 'targetId', 'targetName', 'description', 'timestamp', 'metadata']) &&
+        data.userId == request.auth.uid &&
+        validStringLength('userName', 0, 150) &&
+        validStringLength('action', 1, 100) &&
+        validStringLength('module', 1, 100) &&
+        validStringLength('description', 1, 1000) &&
+        isValidOptionalString('targetId', 0, 100) &&
+        isValidOptionalString('targetName', 0, 200) &&
+        (!('metadata' in data) || (data.metadata is map && data.metadata.size() <= 30));
+    }
+
+    function isValidAssetCategory(data) {
+      return hasRequiredFields(['code', 'name', 'assetType', 'prefix', 'isActive']) &&
+        hasOnlyAllowedFields(['id', 'code', 'name', 'assetType', 'prefix', 'description', 'isActive']) &&
+        validStringLength('code', 1, 50) &&
+        validStringLength('name', 1, 150) &&
+        isValidAssetType(data.assetType) &&
+        validStringLength('prefix', 1, 30) &&
+        isValidOptionalString('description', 0, 1000) &&
+        data.isActive is bool;
+    }
+
+    function isValidSystemSettings(data) {
+      return hasRequiredFields(['schoolName', 'unitName', 'primaryColor', 'qrBaseUrl']) &&
+        hasOnlyAllowedFields(['id', 'schoolName', 'unitName', 'logoUrl', 'primaryColor', 'qrBaseUrl', 'assetPrefixes', 'defaultAssetStatus', 'printLabelSettings', 'updatedAt']) &&
+        validStringLength('schoolName', 1, 200) &&
+        validStringLength('unitName', 1, 200) &&
+        validStringLength('primaryColor', 1, 30) &&
+        validStringLength('qrBaseUrl', 1, 500) &&
+        isValidOptionalString('logoUrl', 0, 500);
+    }
+
+    function isValidCounter(data) {
+      return hasRequiredFields(['prefix', 'seq']) &&
+        hasOnlyAllowedFields(['prefix', 'seq', 'updatedAt']) &&
+        validStringLength('prefix', 1, 50) &&
+        data.seq is int && data.seq >= 1;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Users: strict PII & privilege-escalation protection
+    match /users/{uid} {
+      allow get: if isOwner(uid) || isAdmin();
+      allow list: if isAdmin();
+
+      // Users can self-create ONLY their initial 'viewer' profile on first login
+      // Bootstrap super admin can self-create their own 'super_admin' profile
+      // Admins can create users, but only super_admin can create a super_admin
+      allow create: if isAuthenticated() && isValidUser(request.resource.data, uid) && (
+        (
+          isOwner(uid) &&
+          !exists(/databases/$(database)/documents/users/$(uid)) &&
+          request.resource.data.role == 'viewer' &&
+          request.resource.data.isActive == true &&
+          request.resource.data.campusIds.size() == 0 &&
+          request.resource.data.departmentIds.size() == 0
+        ) ||
+        (
+          isBootstrapSuperAdmin() &&
+          isOwner(uid) &&
+          !exists(/databases/$(database)/documents/users/$(uid)) &&
+          request.resource.data.role == 'super_admin' &&
+          request.resource.data.isActive == true
+        ) ||
+        (
+          isAdmin() &&
+          (request.resource.data.role != 'super_admin' || isSuperAdmin())
+        )
+      );
+
+      // Active users can update ONLY their own lastLoginAt
+      // Bootstrap super admin can update their own profile to role == 'super_admin' and isActive == true
+      // Admins can update users, but non-super_admin cannot modify super_admin or promote to super_admin
+      allow update: if isAuthenticated() && (
+        (
+          isOwner(uid) &&
+          isActiveUser() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastLoginAt']) &&
+          request.resource.data.lastLoginAt is timestamp
+        ) ||
+        (
+          isBootstrapSuperAdmin() &&
+          isOwner(uid) &&
+          isValidUser(request.resource.data, uid) &&
+          areImmutableFieldsUnchanged(['uid', 'email', 'createdAt']) &&
+          request.resource.data.role == 'super_admin' &&
+          request.resource.data.isActive == true
+        ) ||
+        (
+          isAdmin() &&
+          isValidUser(request.resource.data, uid) &&
+          areImmutableFieldsUnchanged(['uid', 'email', 'createdAt']) &&
+          (isSuperAdmin() || (resource.data.role != 'super_admin' && request.resource.data.role != 'super_admin'))
+        )
+      );
+
+      allow delete: if isSuperAdmin() || (isAdmin() && resource.data.role != 'super_admin');
+    }
+
+    // Campuses: single-doc get allowed for public QR lookup; list requires active user
+    match /campuses/{campusId} {
+      allow get: if true;
+      allow list: if isActiveUser();
+      allow create: if (isAdmin() || (isCampusManager() && hasCampusAccess(campusId))) &&
+        isValidCampus(request.resource.data);
+      allow update: if (isAdmin() || (isCampusManager() && hasCampusAccess(campusId))) &&
+        isValidCampus(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    // Departments: single-doc get allowed for public QR lookup; list requires active user
+    match /departments/{departmentId} {
+      allow get: if true;
+      allow list: if isActiveUser();
+      allow create: if (isAdmin() || (isCampusManager() && hasSharedOrMultiCampusAccess(request.resource.data))) &&
+        isValidDepartment(request.resource.data);
+      allow update: if (isAdmin() || (
+        isCampusManager() &&
+        hasSharedOrMultiCampusAccess(resource.data) &&
+        hasSharedOrMultiCampusAccess(request.resource.data)
+      )) &&
+        isValidDepartment(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    // Rooms: single-doc get allowed for public QR lookup; list requires active user
+    match /rooms/{roomId} {
+      allow get: if true;
+      allow list: if isActiveUser();
+      allow create: if (isAdmin() || (isCampusManager() && hasSharedOrMultiCampusAccess(request.resource.data))) &&
+        isValidRoom(request.resource.data);
+      allow update: if (isAdmin() || (
+        isCampusManager() &&
+        hasSharedOrMultiCampusAccess(resource.data) &&
+        hasSharedOrMultiCampusAccess(request.resource.data)
+      )) &&
+        isValidRoom(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    // Employees
+    match /employees/{employeeId} {
+      allow read: if isActiveUser();
+      allow create: if (isItStaff() || (isCampusManager() && hasCampusAccess(request.resource.data.campusId))) &&
+        isValidEmployee(request.resource.data);
+      allow update: if (isItStaff() || (
+        isCampusManager() &&
+        hasCampusAccess(resource.data.campusId) &&
+        hasCampusAccess(request.resource.data.campusId)
+      )) &&
+        isValidEmployee(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    // Assets: single-doc get allowed for public QR lookup; list requires active user
+    match /assets/{assetId} {
+      allow get: if true;
+      allow list: if isActiveUser();
+      allow create: if (isItStaff() || (isCampusManager() && hasCampusAccess(request.resource.data.campusId))) &&
+        isValidAsset(request.resource.data);
+      allow update: if (
+        (
+          isItStaff() ||
+          (isCampusManager() && hasCampusAccess(resource.data.campusId) && hasCampusAccess(request.resource.data.campusId))
+        ) &&
+        isValidAsset(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt', 'createdBy'])
+      ) || (
+        isInventoryStaff() &&
+        isValidInventoryAssetUpdate()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Asset Components
+    match /asset_components/{componentId} {
+      allow read: if isActiveUser();
+      allow create, update: if isItStaff() && isValidAssetComponent(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Asset Assignments
+    match /asset_assignments/{assignmentId} {
+      allow read: if isActiveUser();
+      allow create: if (isItStaff() || (isCampusManager() && hasCampusAccess(request.resource.data.campusId))) &&
+        isValidAssetAssignment(request.resource.data);
+      allow update: if (isItStaff() || (
+        isCampusManager() &&
+        hasCampusAccess(resource.data.campusId) &&
+        hasCampusAccess(request.resource.data.campusId)
+      )) &&
+        isValidAssetAssignment(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    // Maintenance Tickets
+    match /maintenance_tickets/{ticketId} {
+      allow read: if isActiveUser();
+      allow create: if (isItStaff() || (isCampusManager() && hasCampusAccess(request.resource.data.campusId))) &&
+        isValidMaintenanceTicket(request.resource.data);
+      allow update: if (isItStaff() || (
+        isCampusManager() &&
+        hasCampusAccess(resource.data.campusId) &&
+        hasCampusAccess(request.resource.data.campusId)
+      )) &&
+        isValidMaintenanceTicket(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isAdmin();
+    }
+
+    // Inventory Sessions
+    match /inventory_sessions/{sessionId} {
+      allow read: if isActiveUser();
+      allow create: if (
+        isItStaff() ||
+        isInventoryStaff() ||
+        (isCampusManager() && hasCampusesAccess(request.resource.data.campusIds))
+      ) && isValidInventorySession(request.resource.data);
+      allow update: if (
+        isItStaff() ||
+        isInventoryStaff() ||
+        (isCampusManager() && hasCampusesAccess(resource.data.campusIds) && hasCampusesAccess(request.resource.data.campusIds))
+      ) &&
+        isValidInventorySession(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt', 'createdBy']);
+      allow delete: if isAdmin();
+    }
+
+    // Inventory Records
+    match /inventory_records/{recordId} {
+      allow read: if isActiveUser();
+      allow create: if (
+        isItStaff() ||
+        isInventoryStaff() ||
+        (isCampusManager() && (
+          !('campusId' in request.resource.data)
+            ? getUserData().campusIds.size() == 0
+            : hasCampusAccess(request.resource.data.campusId)
+        ))
+      ) && isValidInventoryRecord(request.resource.data);
+      allow update: if (
+        isItStaff() ||
+        isInventoryStaff() ||
+        (isCampusManager() && (
+          !('campusId' in resource.data)
+            ? getUserData().campusIds.size() == 0
+            : hasCampusAccess(resource.data.campusId)
+        ) && (
+          !('campusId' in request.resource.data)
+            ? getUserData().campusIds.size() == 0
+            : hasCampusAccess(request.resource.data.campusId)
+        ))
+      ) && isValidInventoryRecord(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Activity Logs: append-only for active users, immutable
+    match /activity_logs/{logId} {
+      allow read: if isActiveUser();
+      allow create: if isActiveUser() && isValidActivityLog(request.resource.data);
+      allow update, delete: if false;
+    }
+
+    // Asset Categories
+    match /asset_categories/{categoryId} {
+      allow read: if isActiveUser();
+      allow create, update: if isAdmin() && isValidAssetCategory(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Settings: 'system' doc (admin only) and 'counter_*' docs (atomic code generation)
+    match /settings/{settingId} {
+      allow read: if isActiveUser();
+      allow create, update: if (
+        settingId == 'system' &&
+        isAdmin() &&
+        isValidSystemSettings(request.resource.data)
+      ) || (
+        settingId.matches('^counter_.*') &&
+        (isItStaff() || isCampusManager() || isInventoryStaff()) &&
+        isValidCounter(request.resource.data)
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    // Default deny for all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
