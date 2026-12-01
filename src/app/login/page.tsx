@@ -63,8 +63,16 @@ export default function LoginPage() {
         setErrorMessage('Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau ít phút.');
       } else if (code === 'auth/user-disabled') {
         setErrorMessage('Tài khoản đã bị khóa trên hệ thống xác thực.');
+      } else if (code === 'auth/operation-not-allowed') {
+        setErrorMessage('Phương thức đăng nhập Email/Password chưa được bật trên Firebase Authentication.');
+      } else if (code === 'auth/unauthorized-domain') {
+        setErrorMessage('Domain hiện tại chưa được thêm vào Authorized domains trên Firebase Authentication.');
+      } else if (code === 'permission-denied' || msg.includes('Missing or insufficient permissions')) {
+        setErrorMessage('Lỗi phân quyền Firestore (permission-denied). Vui lòng publish file firestore.rules lên Firebase Console.');
       } else {
-        setErrorMessage('Đăng nhập thất bại. Vui lòng kiểm tra kết nối và thử lại.');
+        setErrorMessage(
+          `Đăng nhập thất bại (${code || msg || 'Lỗi không xác định'}). Vui lòng kiểm tra cấu hình Firebase và thử lại.`
+        );
       }
     }
   };
