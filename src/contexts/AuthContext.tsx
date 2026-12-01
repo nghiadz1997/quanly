@@ -134,6 +134,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [fetchUserProfile]);
 
   const login = async (email: string, password: string) => {
+    if (!hasFirebaseConfig) {
+      throw new Error('FIREBASE_NOT_CONFIGURED');
+    }
     setAuthError(null);
     const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
     const profile = await fetchUserProfile(cred.user);
