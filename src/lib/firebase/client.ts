@@ -14,21 +14,21 @@ const firebaseConfig = {
   measurementId: process.env.NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID,
 };
 
-const hasConfig = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
+export const hasFirebaseConfig = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 
-const app: FirebaseApp = hasConfig
+const app: FirebaseApp = hasFirebaseConfig
   ? getApps().length > 0
     ? getApp()
     : initializeApp(firebaseConfig)
   : ({} as FirebaseApp);
 
-const auth: Auth = hasConfig ? getAuth(app) : ({} as Auth);
-const db: Firestore = hasConfig ? getFirestore(app) : ({} as Firestore);
-const storage: FirebaseStorage = hasConfig ? getStorage(app) : ({} as FirebaseStorage);
+const auth: Auth = hasFirebaseConfig ? getAuth(app) : ({} as Auth);
+const db: Firestore = hasFirebaseConfig ? getFirestore(app) : ({} as Firestore);
+const storage: FirebaseStorage = hasFirebaseConfig ? getStorage(app) : ({} as FirebaseStorage);
 
 let analyticsPromise: Promise<Analytics | null> | null = null;
 export function getFirebaseAnalytics(): Promise<Analytics | null> {
-  if (typeof window === 'undefined' || !hasConfig) return Promise.resolve(null);
+  if (typeof window === 'undefined' || !hasFirebaseConfig) return Promise.resolve(null);
   if (!analyticsPromise) {
     analyticsPromise = isSupported()
       .then((supported) => (supported ? getAnalytics(app) : null))

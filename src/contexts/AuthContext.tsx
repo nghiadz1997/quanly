@@ -9,7 +9,7 @@ import {
   sendPasswordResetEmail,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
-import { auth, db, getFirebaseAnalytics } from '@/lib/firebase/client';
+import { auth, db, getFirebaseAnalytics, hasFirebaseConfig } from '@/lib/firebase/client';
 import { logActivity } from '@/lib/firebase/activity-logger';
 import { UserProfile } from '@/types';
 
@@ -88,6 +88,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    if (!hasFirebaseConfig) {
+      setAuthError(
+        'Chưa cấu hình biến môi trường Firebase (NEXT_PUBLIC_FIREBASE_API_KEY). Vui lòng thêm Environment Variables trên Vercel và Redeploy.'
+      );
+      setLoading(false);
+      return;
+    }
     getFirebaseAnalytics();
 
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
