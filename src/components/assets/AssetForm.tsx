@@ -437,7 +437,9 @@ export function AssetForm({ initialData, isEdit = false }: AssetFormProps) {
       }
     } catch (err) {
       console.error(err);
-      toast.error('Lỗi khi lưu tài sản');
+      toast.error(
+        err instanceof Error ? `Lỗi khi lưu tài sản: ${err.message}` : 'Lỗi khi lưu tài sản'
+      );
     } finally {
       setSaving(false);
     }
