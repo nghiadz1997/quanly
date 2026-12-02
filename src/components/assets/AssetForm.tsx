@@ -119,6 +119,12 @@ export function AssetForm({ initialData, isEdit = false }: AssetFormProps) {
   const [psu, setPsu] = useState(initialData?.psu || '');
   const [caseModel, setCaseModel] = useState(initialData?.caseModel || '');
   const [cooling, setCooling] = useState(initialData?.cooling || '');
+  const [monitorInfo, setMonitorInfo] = useState(initialData?.monitorInfo || '');
+  const [mouse, setMouse] = useState(initialData?.mouse || '');
+  const [keyboard, setKeyboard] = useState(initialData?.keyboard || '');
+  const [speaker, setSpeaker] = useState(initialData?.speaker || '');
+  const [webcam, setWebcam] = useState(initialData?.webcam || '');
+  const [ups, setUps] = useState(initialData?.ups || '');
 
   const [macAddress, setMacAddress] = useState(initialData?.macAddress || '');
   const [wifiMacAddress, setWifiMacAddress] = useState(initialData?.wifiMacAddress || '');
@@ -309,6 +315,12 @@ export function AssetForm({ initialData, isEdit = false }: AssetFormProps) {
         psu: psu.trim(),
         caseModel: caseModel.trim(),
         cooling: cooling.trim(),
+        monitorInfo: monitorInfo.trim(),
+        mouse: mouse.trim(),
+        keyboard: keyboard.trim(),
+        speaker: speaker.trim(),
+        webcam: webcam.trim(),
+        ups: ups.trim(),
         macAddress: macAddress.trim(),
         wifiMacAddress: wifiMacAddress.trim(),
         ipAddress: ipAddress.trim(),
@@ -873,6 +885,43 @@ export function AssetForm({ initialData, isEdit = false }: AssetFormProps) {
                   placeholder="Antivirus"
                   value={antivirus}
                   onChange={(e) => setAntivirus(e.target.value)}
+                />
+              </div>
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-medium text-slate-600">
+                Thiết bị ngoại vi đi kèm (Nguyên bộ PC)
+              </p>
+              <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+                <Input
+                  placeholder="Màn hình (VD: Dell 24 inch FHD)"
+                  value={monitorInfo}
+                  onChange={(e) => setMonitorInfo(e.target.value)}
+                />
+                <Input
+                  placeholder="Chuột (Mouse)"
+                  value={mouse}
+                  onChange={(e) => setMouse(e.target.value)}
+                />
+                <Input
+                  placeholder="Bàn phím (Keyboard)"
+                  value={keyboard}
+                  onChange={(e) => setKeyboard(e.target.value)}
+                />
+                <Input
+                  placeholder="Loa (Speaker - nếu có)"
+                  value={speaker}
+                  onChange={(e) => setSpeaker(e.target.value)}
+                />
+                <Input
+                  placeholder="Webcam (nếu có)"
+                  value={webcam}
+                  onChange={(e) => setWebcam(e.target.value)}
+                />
+                <Input
+                  placeholder="Bộ lưu điện UPS (nếu có)"
+                  value={ups}
+                  onChange={(e) => setUps(e.target.value)}
                 />
               </div>
             </div>

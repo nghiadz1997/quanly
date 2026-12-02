@@ -176,6 +176,13 @@ export interface Asset {
   psu?: string;
   caseModel?: string;
   cooling?: string;
+  // Bundled peripherals for PC
+  monitorInfo?: string;
+  mouse?: string;
+  keyboard?: string;
+  speaker?: string;
+  webcam?: string;
+  ups?: string;
   macAddress?: string;
   wifiMacAddress?: string;
   ipAddress?: string;

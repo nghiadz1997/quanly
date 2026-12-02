@@ -253,6 +253,18 @@ function PublicAssetLookupInner({
         <div className="rounded-lg border border-[#E5E7EB] bg-white p-4 shadow-xs space-y-2.5 text-xs">
           <h2 className="font-semibold text-[#10243A]">Thông số cơ bản</h2>
           <div className="grid grid-cols-2 gap-y-2">
+            {asset.caseModel && (
+              <>
+                <span className="text-slate-500">Thùng case:</span>
+                <span>{asset.caseModel}</span>
+              </>
+            )}
+            {asset.motherboard && (
+              <>
+                <span className="text-slate-500">Mainboard:</span>
+                <span>{asset.motherboard}</span>
+              </>
+            )}
             {asset.cpu && (
               <>
                 <span className="text-slate-500">CPU:</span>
@@ -269,8 +281,50 @@ function PublicAssetLookupInner({
             )}
             {asset.storageCapacity && (
               <>
-                <span className="text-slate-500">Lưu trữ:</span>
+                <span className="text-slate-500">Ổ cứng:</span>
                 <span>{asset.storageCapacity}</span>
+              </>
+            )}
+            {asset.gpu && (
+              <>
+                <span className="text-slate-500">Card màn hình:</span>
+                <span>{asset.gpu}</span>
+              </>
+            )}
+            {asset.monitorInfo && (
+              <>
+                <span className="text-slate-500">Màn hình:</span>
+                <span>{asset.monitorInfo}</span>
+              </>
+            )}
+            {asset.mouse && (
+              <>
+                <span className="text-slate-500">Chuột:</span>
+                <span>{asset.mouse}</span>
+              </>
+            )}
+            {asset.keyboard && (
+              <>
+                <span className="text-slate-500">Bàn phím:</span>
+                <span>{asset.keyboard}</span>
+              </>
+            )}
+            {asset.speaker && (
+              <>
+                <span className="text-slate-500">Loa:</span>
+                <span>{asset.speaker}</span>
+              </>
+            )}
+            {asset.webcam && (
+              <>
+                <span className="text-slate-500">Webcam:</span>
+                <span>{asset.webcam}</span>
+              </>
+            )}
+            {asset.ups && (
+              <>
+                <span className="text-slate-500">UPS:</span>
+                <span>{asset.ups}</span>
               </>
             )}
             {asset.sizeInch && (
