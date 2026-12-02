@@ -37,7 +37,7 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Plus, Trash2, Sparkles, Save, ArrowLeft } from 'lucide-react';
+import { Plus, Trash2, Sparkles, Save, ArrowLeft, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { belongsToCampus } from '@/lib/utils';
 
@@ -433,7 +433,43 @@ export function AssetForm({ initialData, isEdit = false }: AssetFormProps) {
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#0145C9] bg-blue-50 px-3 py-2 text-xs font-medium text-[#0145C9] hover:bg-blue-100">
+            <Upload className="h-4 w-4" />
+            Import JSON cấu hình
+            <input
+              type="file"
+              accept=".json,application/json"
+              className="hidden"
+              onChange={async (e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (!file) return;
+                try {
+                  const text = await file.text();
+                  const data = JSON.parse(text) as Record<string, unknown>;
+                  const str = (k: string) => (typeof data[k] === 'string' ? data[k].trim() : '');
+                  if (str('hostname') && !assetName) setAssetName(str('hostname'));
+                  if (str('manufacturer')) setManufacturer(str('manufacturer'));
+                  if (str('model')) setModel(str('model'));
+                  if (str('serialNumber')) setSerialNumber(str('serialNumber'));
+                  if (str('cpu')) setCpu(str('cpu'));
+                  if (str('ramCapacity')) setRamCapacity(str('ramCapacity'));
+                  if (str('motherboard')) setMotherboard(str('motherboard'));
+                  if (str('gpu')) setGpu(str('gpu'));
+                  if (str('storageCapacity')) setStorageCapacity(str('storageCapacity'));
+                  if (str('ipAddress')) setIpAddress(str('ipAddress'));
+                  if (str('macAddress')) setMacAddress(str('macAddress'));
+                  if (str('hostname')) setHostname(str('hostname'));
+                  if (str('operatingSystem')) setOperatingSystem(str('operatingSystem'));
+                  if (str('monitorInfo')) setMonitorInfo(str('monitorInfo'));
+                  toast.success('Đã điền thông số từ file JSON!');
+                } catch {
+                  toast.error('File JSON không hợp lệ.');
+                }
+              }}
+            />
+          </label>
           <Button type="button" variant="outline" onClick={() => router.back()}>
             Hủy
           </Button>
