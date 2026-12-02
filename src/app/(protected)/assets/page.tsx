@@ -335,7 +335,13 @@ export default function AssetsPage() {
             Quản lý tập trung PC, Laptop, Màn hình, Máy in, Máy quét, Thiết bị mạng toàn trường
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <a href="/NSG-Inventory.ps1" download="NSG-Inventory.ps1">
+            <Button variant="outline">
+              <Download className="h-4 w-4" />
+              Tải NSG-Inventory.ps1
+            </Button>
+          </a>
           <Button variant="outline" onClick={handleExport} disabled={filtered.length === 0}>
             <Download className="h-4 w-4" />
             Xuất Excel
