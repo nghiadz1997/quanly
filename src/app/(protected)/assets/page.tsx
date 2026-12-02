@@ -336,10 +336,10 @@ export default function AssetsPage() {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <a href="/NSG-Inventory.ps1" download="NSG-Inventory.ps1">
+          <a href="/NSG-Inventory.bat" download="NSG-Inventory.bat">
             <Button variant="outline">
               <Download className="h-4 w-4" />
-              Tải NSG-Inventory.ps1
+              Tải tool quét (.bat)
             </Button>
           </a>
           <Button variant="outline" onClick={handleExport} disabled={filtered.length === 0}>

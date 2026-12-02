@@ -598,10 +598,10 @@ function AssetDetailInner({ params }: { params: Promise<{ id: string }> }) {
             <CardTitle>Thông số kỹ thuật &amp; Cấu hình</CardTitle>
             {canEdit && (
               <div className="flex flex-wrap items-center gap-2">
-                <a href="/NSG-Inventory.ps1" download="NSG-Inventory.ps1">
+                <a href="/NSG-Inventory.bat" download="NSG-Inventory.bat">
                   <Button size="sm" variant="outline">
                     <Download className="h-3.5 w-3.5" />
-                    Tải NSG-Inventory.ps1
+                    Tải tool quét (.bat)
                   </Button>
                 </a>
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#0145C9] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#0138a3]">
