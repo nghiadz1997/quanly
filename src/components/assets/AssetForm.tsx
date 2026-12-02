@@ -153,6 +153,7 @@ export function AssetForm({ initialData, isEdit = false }: AssetFormProps) {
   const [duplex, setDuplex] = useState(Boolean(initialData?.duplex));
   const [networkEnabled, setNetworkEnabled] = useState(Boolean(initialData?.networkEnabled));
   const [tonerModel, setTonerModel] = useState(initialData?.tonerModel || '');
+  const [imageUrl, setImageUrl] = useState(initialData?.images?.[0] || '');
   const [drumModel, setDrumModel] = useState(initialData?.drumModel || '');
   const [pageCount, setPageCount] = useState(initialData?.pageCount?.toString() || '');
   const [driverVersion, setDriverVersion] = useState(initialData?.driverVersion || '');
@@ -334,6 +335,7 @@ export function AssetForm({ initialData, isEdit = false }: AssetFormProps) {
         duplex,
         networkEnabled,
         tonerModel: tonerModel.trim(),
+        images: imageUrl.trim() ? [imageUrl.trim()] : [],
         drumModel: drumModel.trim(),
         pageCount: pageCount ? Number(pageCount) : null,
         driverVersion: driverVersion.trim(),
@@ -373,7 +375,6 @@ export function AssetForm({ initialData, isEdit = false }: AssetFormProps) {
         const ref = await addDoc(collection(db, 'assets'), {
           ...payload,
           assignmentStatus: 'Unassigned',
-          images: [],
           createdBy: userProfile?.uid || '',
           createdAt: serverTimestamp(),
         });
@@ -947,6 +948,11 @@ export function AssetForm({ initialData, isEdit = false }: AssetFormProps) {
                   placeholder="Mã mực (Toner Model)"
                   value={tonerModel}
                   onChange={(e) => setTonerModel(e.target.value)}
+                />
+                <Input
+                  placeholder="Link ảnh máy in (URL)"
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
                 />
                 <Input
                   placeholder="Mã Drum"

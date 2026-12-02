@@ -728,6 +728,14 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Ink Replacement Requests (public QR scan submission)
+    match /ink_requests/{requestId} {
+      allow read, update: if isActiveUser();
+      allow create: if request.resource.data.assetId is string &&
+        request.resource.data.status == 'Pending';
+      allow delete: if isAdmin();
+    }
+
     // Inventory Sessions
     match /inventory_sessions/{sessionId} {
       allow read: if isActiveUser();

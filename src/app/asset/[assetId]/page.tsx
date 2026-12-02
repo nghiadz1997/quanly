@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, use, Suspense } from 'react';
 import Link from 'next/link';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, addDoc, collection, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Asset, Campus, Department, Room } from '@/types';
@@ -14,7 +14,7 @@ import {
   CONDITION_STATUS_LABELS,
 } from '@/lib/constants';
 import { Button } from '@/components/ui/button';
-import { AlertTriangle, Archive, LogIn, ShieldCheck, Monitor, MapPin, User } from 'lucide-react';
+import { AlertTriangle, Archive, LogIn, ShieldCheck, Monitor, MapPin, User, Droplets, CheckCircle2, Send } from 'lucide-react';
 
 function PublicAssetLookupInner({
   params,
@@ -31,6 +31,14 @@ function PublicAssetLookupInner({
   const [room, setRoom] = useState<Room | null>(null);
   const [loading, setLoading] = useState(true);
   const [notFound, setNotFound] = useState(false);
+
+  // Ink replacement request state
+  const [isOutOfInk, setIsOutOfInk] = useState(false);
+  const [requesterName, setRequesterName] = useState('');
+  const [inkNote, setInkNote] = useState('');
+  const [submittingInk, setSubmittingInk] = useState(false);
+  const [inkSubmitted, setInkSubmitted] = useState(false);
+  const [inkError, setInkError] = useState('');
 
   useEffect(() => {
     async function load() {
@@ -60,6 +68,33 @@ function PublicAssetLookupInner({
     }
     load();
   }, [assetId]);
+
+  const handleInkRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!asset || !isOutOfInk) return;
+    setSubmittingInk(true);
+    setInkError('');
+    try {
+      await addDoc(collection(db, 'ink_requests'), {
+        assetId: asset.id,
+        assetName: asset.assetName,
+        tonerModel: asset.tonerModel || '',
+        campusId: asset.campusId || '',
+        campusName: campus?.name || '',
+        departmentName: department?.name || '',
+        roomName: room?.name || '',
+        requesterName: requesterName.trim() || 'Người dùng QR',
+        note: inkNote.trim(),
+        status: 'Pending',
+        createdAt: serverTimestamp(),
+      });
+      setInkSubmitted(true);
+    } catch {
+      setInkError('Không thể gửi yêu cầu. Vui lòng thử lại sau.');
+    } finally {
+      setSubmittingInk(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -141,10 +176,17 @@ function PublicAssetLookupInner({
 
         {/* Primary Asset Info Card */}
         <div className="rounded-lg border border-[#E5E7EB] bg-white p-4 shadow-xs">
+          {asset.images && asset.images.length > 0 && (
+            <div className="mb-3 overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={asset.images[0]}
+                alt={asset.assetName}
+                className="mx-auto max-h-56 w-full object-contain p-2"
+              />
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2">
-            <span className="rounded bg-[#10243A] px-2 py-0.5 text-xs font-bold text-white">
-              {asset.assetCode}
-            </span>
             <span
               className={`inline-flex rounded-md border px-2 py-0.5 text-xs font-medium ${
                 ASSET_STATUS_COLORS[asset.assetStatus]
@@ -167,6 +209,18 @@ function PublicAssetLookupInner({
             {asset.manufacturer ? ` • ${asset.manufacturer}` : ''}
             {asset.model ? ` ${asset.model}` : ''}
           </p>
+
+          {(asset.assetType === 'Printer' || asset.tonerModel) && (
+            <div className="mt-3 flex items-center justify-between rounded-md border border-blue-200 bg-blue-50 px-3 py-2">
+              <div className="flex items-center gap-2">
+                <Droplets className="h-4 w-4 text-[#0145C9]" />
+                <span className="text-xs font-medium text-slate-700">Mã mực sử dụng:</span>
+              </div>
+              <span className="rounded bg-[#0145C9] px-2.5 py-0.5 text-xs font-bold text-white">
+                {asset.tonerModel || 'Chưa cập nhật'}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Location & Employee */}
@@ -178,12 +232,12 @@ function PublicAssetLookupInner({
           <div className="grid grid-cols-2 gap-y-2">
             <span className="text-slate-500">Cơ sở:</span>
             <span className="font-medium">
-              {campus ? `${campus.code} - ${campus.name}` : asset.campusId}
+              {campus ? campus.name : '—'}
             </span>
             <span className="text-slate-500">Đơn vị / Khoa:</span>
             <span>{department?.name || '—'}</span>
             <span className="text-slate-500">Phòng:</span>
-            <span>{room ? `${room.code} - ${room.name}` : '—'}</span>
+            <span>{room ? room.name : '—'}</span>
             <span className="text-slate-500">Người sử dụng:</span>
             <span className="font-medium flex items-center gap-1">
               <User className="h-3.5 w-3.5 text-slate-400" />
@@ -230,8 +284,95 @@ function PublicAssetLookupInner({
                 <span>{asset.operatingSystem}</span>
               </>
             )}
+            {asset.printerType && (
+              <>
+                <span className="text-slate-500">Loại máy in:</span>
+                <span>{asset.printerType}</span>
+              </>
+            )}
+            {asset.printerTechnology && (
+              <>
+                <span className="text-slate-500">Công nghệ in:</span>
+                <span>{asset.printerTechnology}</span>
+              </>
+            )}
           </div>
         </div>
+
+        {/* Ink Replacement Request Card for Printers */}
+        {(asset.assetType === 'Printer' || Boolean(asset.tonerModel)) && (
+          <div className="rounded-lg border border-[#E5E7EB] bg-white p-4 shadow-xs space-y-3 text-xs">
+            <h2 className="font-semibold text-[#10243A] flex items-center gap-1.5">
+              <Droplets className="h-4 w-4 text-[#0145C9]" />
+              Báo hết mực / Yêu cầu thay mực
+            </h2>
+
+            {inkSubmitted ? (
+              <div className="flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-800">
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                <div>
+                  <p className="font-semibold">Đã gửi yêu cầu thay mực!</p>
+                  <p className="mt-0.5 text-[11px]">
+                    Thông báo đã được gửi tới bộ phận quản trị IT để xử lý sớm nhất.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <form onSubmit={handleInkRequest} className="space-y-3">
+                <label className="flex cursor-pointer items-center gap-2.5 rounded-md border border-slate-200 bg-slate-50 p-2.5 hover:bg-slate-100">
+                  <input
+                    type="checkbox"
+                    checked={isOutOfInk}
+                    onChange={(e) => setIsOutOfInk(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-[#0145C9] focus:ring-[#0145C9]"
+                  />
+                  <span className="font-medium text-[#10243A]">
+                    Máy in đã hết mực — Yêu cầu thay mực
+                  </span>
+                </label>
+
+                {isOutOfInk && (
+                  <div className="space-y-2.5 pt-1">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                        Họ tên người báo (không bắt buộc)
+                      </label>
+                      <input
+                        type="text"
+                        value={requesterName}
+                        onChange={(e) => setRequesterName(e.target.value)}
+                        placeholder="Ví dụ: Nguyễn Văn A"
+                        className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#0145C9] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                        Ghi chú thêm (không bắt buộc)
+                      </label>
+                      <input
+                        type="text"
+                        value={inkNote}
+                        onChange={(e) => setInkNote(e.target.value)}
+                        placeholder="Ví dụ: In bị mờ, cần thay gấp..."
+                        className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#0145C9] focus:outline-none"
+                      />
+                    </div>
+                    {inkError && <p className="text-[11px] text-red-600">{inkError}</p>}
+                    <Button
+                      type="submit"
+                      size="sm"
+                      disabled={submittingInk}
+                      className="w-full"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      {submittingInk ? 'Đang gửi...' : 'Gửi thông báo thay mực'}
+                    </Button>
+                  </div>
+                )}
+              </form>
+            )}
+          </div>
+        )}
 
         {/* Authenticated-only sensitive information */}
         {isAuthenticated ? (

@@ -132,19 +132,42 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           where('assetStatus', 'in', ['Repairing', 'Broken']),
           limit(6)
         );
-        const snap = await getDocs(q);
+        const [snap, inkSnap] = await Promise.all([
+          getDocs(q),
+          getDocs(
+            query(
+              collection(db, 'ink_requests'),
+              where('status', '==', 'Pending'),
+              limit(6)
+            )
+          ).catch(() => null),
+        ]);
         if (!active) return;
-        setAlerts(
-          snap.docs.map((d) => {
-            const data = d.data() as Asset;
-            return {
-              id: d.id,
-              title: `${data.assetCode} - ${data.assetName}`,
-              sub: `Trạng thái: ${ASSET_STATUS_LABELS[data.assetStatus]}`,
-              href: `/assets/${d.id}`,
-            };
-          })
-        );
+        const assetAlerts = snap.docs.map((d) => {
+          const data = d.data() as Asset;
+          return {
+            id: d.id,
+            title: `${data.assetCode} - ${data.assetName}`,
+            sub: `Trạng thái: ${ASSET_STATUS_LABELS[data.assetStatus]}`,
+            href: `/assets/${d.id}`,
+          };
+        });
+        const inkAlerts = (inkSnap?.docs || []).map((d) => {
+          const data = d.data() as {
+            assetId: string;
+            assetName: string;
+            tonerModel?: string;
+            roomName?: string;
+            campusName?: string;
+          };
+          return {
+            id: `ink-${d.id}`,
+            title: `Yêu cầu thay mực: ${data.assetName}`,
+            sub: `${data.tonerModel ? `Mã mực: ${data.tonerModel} • ` : ''}${data.roomName || data.campusName || 'Quét QR'}`,
+            href: `/assets/${data.assetId}`,
+          };
+        });
+        setAlerts([...inkAlerts, ...assetAlerts]);
       } catch {
         // Ignore if index or permissions pending
       }
