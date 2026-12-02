@@ -72,6 +72,16 @@ function PublicAssetLookupInner({
   const handleInkRequest = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!asset || !isOutOfInk) return;
+    const isAssigned = Boolean(asset.employeeName?.trim());
+    const finalRequesterName = isAssigned
+      ? asset.employeeName!.trim()
+      : requesterName.trim();
+
+    if (!isAssigned && !finalRequesterName) {
+      setInkError('Vui lòng nhập họ tên người báo vì thiết bị chưa được bàn giao.');
+      return;
+    }
+
     setSubmittingInk(true);
     setInkError('');
     try {
@@ -83,7 +93,7 @@ function PublicAssetLookupInner({
         campusName: campus?.name || '',
         departmentName: department?.name || '',
         roomName: room?.name || '',
-        requesterName: requesterName.trim() || 'Người dùng QR',
+        requesterName: finalRequesterName,
         note: inkNote.trim(),
         status: 'Pending',
         createdAt: serverTimestamp(),
@@ -333,18 +343,36 @@ function PublicAssetLookupInner({
 
                 {isOutOfInk && (
                   <div className="space-y-2.5 pt-1">
-                    <div>
-                      <label className="mb-1 block text-[11px] font-medium text-slate-600">
-                        Họ tên người báo (không bắt buộc)
-                      </label>
-                      <input
-                        type="text"
-                        value={requesterName}
-                        onChange={(e) => setRequesterName(e.target.value)}
-                        placeholder="Ví dụ: Nguyễn Văn A"
-                        className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#0145C9] focus:outline-none"
-                      />
-                    </div>
+                    {asset.employeeName?.trim() ? (
+                      <div className="rounded-md border border-slate-200 bg-slate-50 p-2.5 text-[11px] text-slate-600 space-y-1">
+                        <p>
+                          <span className="font-medium text-slate-700">Người sử dụng:</span>{' '}
+                          {asset.employeeName}
+                        </p>
+                        {(department?.name || room?.name || campus?.name) && (
+                          <p>
+                            <span className="font-medium text-slate-700">Vị trí mặc định:</span>{' '}
+                            {[room?.name, department?.name, campus?.name]
+                              .filter(Boolean)
+                              .join(' • ')}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="mb-1 block text-[11px] font-medium text-slate-600">
+                          Họ tên người báo <span className="text-red-500">*</span>
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={requesterName}
+                          onChange={(e) => setRequesterName(e.target.value)}
+                          placeholder="Nhập họ tên của bạn (bắt buộc)"
+                          className="w-full rounded-md border border-slate-300 px-3 py-1.5 text-xs focus:border-[#0145C9] focus:outline-none"
+                        />
+                      </div>
+                    )}
                     <div>
                       <label className="mb-1 block text-[11px] font-medium text-slate-600">
                         Ghi chú thêm (không bắt buộc)
