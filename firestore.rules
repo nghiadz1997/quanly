@@ -675,13 +675,11 @@ service cloud.firestore {
     match /assets/{assetId} {
       allow get: if true;
       allow list: if isActiveUser();
-      allow create: if (isItStaff() || (isCampusManager() && hasCampusAccess(request.resource.data.campusId))) &&
-        isValidAsset(request.resource.data);
-      allow update: if (
-        (
-          isItStaff() ||
-          (isCampusManager() && hasCampusAccess(resource.data.campusId) && hasCampusAccess(request.resource.data.campusId))
-        ) &&
+      allow create: if isItStaff() || (isCampusManager() && hasCampusAccess(request.resource.data.campusId) && isValidAsset(request.resource.data));
+      allow update: if isItStaff() || (
+        isCampusManager() &&
+        hasCampusAccess(resource.data.campusId) &&
+        hasCampusAccess(request.resource.data.campusId) &&
         isValidAsset(request.resource.data) &&
         areImmutableFieldsUnchanged(['createdAt', 'createdBy'])
       ) || (
@@ -701,15 +699,14 @@ service cloud.firestore {
     // Asset Assignments
     match /asset_assignments/{assignmentId} {
       allow read: if isActiveUser();
-      allow create: if (isItStaff() || (isCampusManager() && hasCampusAccess(request.resource.data.campusId))) &&
-        isValidAssetAssignment(request.resource.data);
-      allow update: if (isItStaff() || (
+      allow create: if isItStaff() || (isCampusManager() && hasCampusAccess(request.resource.data.campusId) && isValidAssetAssignment(request.resource.data));
+      allow update: if isItStaff() || (
         isCampusManager() &&
         hasCampusAccess(resource.data.campusId) &&
-        hasCampusAccess(request.resource.data.campusId)
-      )) &&
+        hasCampusAccess(request.resource.data.campusId) &&
         isValidAssetAssignment(request.resource.data) &&
-        areImmutableFieldsUnchanged(['createdAt']);
+        areImmutableFieldsUnchanged(['createdAt'])
+      );
       allow delete: if isAdmin();
     }
 
