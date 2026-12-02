@@ -141,11 +141,13 @@ export function AssetForm({ initialData, isEdit = false }: AssetFormProps) {
       if (str('manufacturer')) setManufacturer(str('manufacturer'));
       if (str('model')) setModel(str('model'));
       if (str('serialNumber')) setSerialNumber(str('serialNumber'));
-      if (str('cpu')) setCpu(str('cpu'));
+      if (str('cpu')) setCpuModel(str('cpu'));
       if (str('ramCapacity')) setRamCapacity(str('ramCapacity'));
-      if (str('motherboard')) setMotherboard(str('motherboard'));
+      if (str('motherboard')) setMotherboardModel(str('motherboard'));
       if (str('gpu')) setGpu(str('gpu'));
-      if (str('storageCapacity')) setStorageCapacity(str('storageCapacity'));
+      if (str('storageCapacity')) {
+        setStorageDevices([{ type: 'SSD', capacity: str('storageCapacity'), model: str('storageCapacity') }]);
+      }
       if (str('ipAddress')) setIpAddress(str('ipAddress'));
       if (str('macAddress')) setMacAddress(str('macAddress'));
       if (str('hostname')) setHostname(str('hostname'));
@@ -487,11 +489,13 @@ export function AssetForm({ initialData, isEdit = false }: AssetFormProps) {
                   if (str('manufacturer')) setManufacturer(str('manufacturer'));
                   if (str('model')) setModel(str('model'));
                   if (str('serialNumber')) setSerialNumber(str('serialNumber'));
-                  if (str('cpu')) setCpu(str('cpu'));
+                  if (str('cpu')) setCpuModel(str('cpu'));
                   if (str('ramCapacity')) setRamCapacity(str('ramCapacity'));
-                  if (str('motherboard')) setMotherboard(str('motherboard'));
+                  if (str('motherboard')) setMotherboardModel(str('motherboard'));
                   if (str('gpu')) setGpu(str('gpu'));
-                  if (str('storageCapacity')) setStorageCapacity(str('storageCapacity'));
+                  if (str('storageCapacity')) {
+                    setStorageDevices([{ type: 'SSD', capacity: str('storageCapacity'), model: str('storageCapacity') }]);
+                  }
                   if (str('ipAddress')) setIpAddress(str('ipAddress'));
                   if (str('macAddress')) setMacAddress(str('macAddress'));
                   if (str('hostname')) setHostname(str('hostname'));
