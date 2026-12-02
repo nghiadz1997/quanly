@@ -164,8 +164,11 @@ export default function AssignmentsPage() {
       setReason('');
       setNotes('');
       await loadData();
-    } catch {
-      toast.error('Lỗi khi bàn giao thiết bị');
+    } catch (err) {
+      console.error('Assign error:', err);
+      toast.error(
+        err instanceof Error ? `Lỗi khi bàn giao: ${err.message}` : 'Lỗi khi bàn giao thiết bị'
+      );
     } finally {
       setSaving(false);
     }

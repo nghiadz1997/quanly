@@ -341,13 +341,13 @@ function PublicAssetLookupInner({
                 <span>{asset.operatingSystem}</span>
               </>
             )}
-            {asset.printerType && (
+            {(asset.assetType === 'Printer' || asset.assetType === 'Scanner') && asset.printerType && (
               <>
                 <span className="text-slate-500">Loại máy in:</span>
                 <span>{asset.printerType}</span>
               </>
             )}
-            {asset.printerTechnology && (
+            {(asset.assetType === 'Printer' || asset.assetType === 'Scanner') && asset.printerTechnology && (
               <>
                 <span className="text-slate-500">Công nghệ in:</span>
                 <span>{asset.printerTechnology}</span>
