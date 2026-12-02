@@ -133,7 +133,10 @@ export function AssetForm({ initialData, isEdit = false }: AssetFormProps) {
     sessionStorage.removeItem('nsg_import_json');
     try {
       const data = JSON.parse(raw) as Record<string, unknown>;
-      const str = (k: string) => (typeof data[k] === 'string' ? data[k].trim() : '');
+      const str = (k: string) => {
+        const val = data[k];
+        return typeof val === 'string' ? val.trim() : '';
+      };
       if (str('hostname')) setAssetName(str('hostname'));
       if (str('manufacturer')) setManufacturer(str('manufacturer'));
       if (str('model')) setModel(str('model'));
@@ -476,7 +479,10 @@ export function AssetForm({ initialData, isEdit = false }: AssetFormProps) {
                 try {
                   const text = await file.text();
                   const data = JSON.parse(text) as Record<string, unknown>;
-                  const str = (k: string) => (typeof data[k] === 'string' ? data[k].trim() : '');
+                  const str = (k: string) => {
+        const val = data[k];
+        return typeof val === 'string' ? val.trim() : '';
+      };
                   if (str('hostname') && !assetName) setAssetName(str('hostname'));
                   if (str('manufacturer')) setManufacturer(str('manufacturer'));
                   if (str('model')) setModel(str('model'));
