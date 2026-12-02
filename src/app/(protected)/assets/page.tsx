@@ -42,6 +42,7 @@ import {
   Pencil,
   Trash2,
   Monitor,
+  Upload,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -342,6 +343,30 @@ export default function AssetsPage() {
               Tải tool quét (.bat)
             </Button>
           </a>
+          {canEdit && (
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-[#0145C9] bg-blue-50 px-3 py-2 text-xs font-medium text-[#0145C9] hover:bg-blue-100">
+              <Upload className="h-4 w-4" />
+              Import JSON
+              <input
+                type="file"
+                accept=".json,application/json"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  try {
+                    const text = await file.text();
+                    JSON.parse(text);
+                    sessionStorage.setItem('nsg_import_json', text);
+                    router.push('/assets/new?import=1');
+                  } catch {
+                    toast.error('File JSON không hợp lệ.');
+                  }
+                }}
+              />
+            </label>
+          )}
           <Button variant="outline" onClick={handleExport} disabled={filtered.length === 0}>
             <Download className="h-4 w-4" />
             Xuất Excel

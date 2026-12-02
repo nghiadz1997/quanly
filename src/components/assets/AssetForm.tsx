@@ -126,6 +126,34 @@ export function AssetForm({ initialData, isEdit = false }: AssetFormProps) {
   const [webcam, setWebcam] = useState(initialData?.webcam || '');
   const [ups, setUps] = useState(initialData?.ups || '');
 
+  useEffect(() => {
+    if (isEdit) return;
+    const raw = typeof window !== 'undefined' ? sessionStorage.getItem('nsg_import_json') : null;
+    if (!raw) return;
+    sessionStorage.removeItem('nsg_import_json');
+    try {
+      const data = JSON.parse(raw) as Record<string, unknown>;
+      const str = (k: string) => (typeof data[k] === 'string' ? data[k].trim() : '');
+      if (str('hostname')) setAssetName(str('hostname'));
+      if (str('manufacturer')) setManufacturer(str('manufacturer'));
+      if (str('model')) setModel(str('model'));
+      if (str('serialNumber')) setSerialNumber(str('serialNumber'));
+      if (str('cpu')) setCpu(str('cpu'));
+      if (str('ramCapacity')) setRamCapacity(str('ramCapacity'));
+      if (str('motherboard')) setMotherboard(str('motherboard'));
+      if (str('gpu')) setGpu(str('gpu'));
+      if (str('storageCapacity')) setStorageCapacity(str('storageCapacity'));
+      if (str('ipAddress')) setIpAddress(str('ipAddress'));
+      if (str('macAddress')) setMacAddress(str('macAddress'));
+      if (str('hostname')) setHostname(str('hostname'));
+      if (str('operatingSystem')) setOperatingSystem(str('operatingSystem'));
+      if (str('monitorInfo')) setMonitorInfo(str('monitorInfo'));
+      toast.success('Đã tự động điền thông số từ file JSON!');
+    } catch {
+      // ignore
+    }
+  }, [isEdit]);
+
   const [macAddress, setMacAddress] = useState(initialData?.macAddress || '');
   const [wifiMacAddress, setWifiMacAddress] = useState(initialData?.wifiMacAddress || '');
   const [ipAddress, setIpAddress] = useState(initialData?.ipAddress || '');
