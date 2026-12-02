@@ -27,7 +27,7 @@ import {
   X,
   AlertTriangle,
 } from 'lucide-react';
-import { collection, getDocs, limit, query, where } from 'firebase/firestore';
+import { collection, getDocs, limit, query, where, onSnapshot, doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Asset } from '@/types';
@@ -110,7 +110,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [searching, setSearching] = useState(false);
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
-  const [alerts, setAlerts] = useState<{ id: string; title: string; sub: string; href: string }[]>([]);
+  const [alerts, setAlerts] = useState<
+    { id: string; title: string; sub: string; href: string; isInk?: boolean; inkDocId?: string }[]
+  >([]);
 
   const breadcrumbs = useMemo(() => {
     const segments = pathname.split('/').filter(Boolean);
@@ -121,10 +123,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }));
   }, [pathname]);
 
-  // Load real operational notifications (broken/repairing assets)
+  // Load real operational notifications (broken/repairing assets + real-time ink requests)
   useEffect(() => {
     let active = true;
-    async function loadAlerts() {
+    let assetAlerts: { id: string; title: string; sub: string; href: string; isInk?: boolean }[] = [];
+    let inkAlerts: { id: string; title: string; sub: string; href: string; isInk: boolean; inkDocId: string }[] = [];
+
+    const syncAlerts = () => {
+      if (!active) return;
+      setAlerts([...inkAlerts, ...assetAlerts]);
+    };
+
+    async function loadAssetAlerts() {
       try {
         const q = query(
           collection(db, 'assets'),
@@ -132,18 +142,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           where('assetStatus', 'in', ['Repairing', 'Broken']),
           limit(6)
         );
-        const [snap, inkSnap] = await Promise.all([
-          getDocs(q),
-          getDocs(
-            query(
-              collection(db, 'ink_requests'),
-              where('status', '==', 'Pending'),
-              limit(6)
-            )
-          ).catch(() => null),
-        ]);
-        if (!active) return;
-        const assetAlerts = snap.docs.map((d) => {
+        const snap = await getDocs(q);
+        assetAlerts = snap.docs.map((d) => {
           const data = d.data() as Asset;
           return {
             id: d.id,
@@ -152,29 +152,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             href: `/assets/${d.id}`,
           };
         });
-        const inkAlerts = (inkSnap?.docs || []).map((d) => {
+        syncAlerts();
+      } catch {
+        // Ignore if index or permissions pending
+      }
+    }
+
+    loadAssetAlerts();
+
+    const inkQuery = query(
+      collection(db, 'ink_requests'),
+      where('status', '==', 'Pending'),
+      limit(10)
+    );
+    const unsubscribeInk = onSnapshot(
+      inkQuery,
+      (snap) => {
+        inkAlerts = snap.docs.map((d) => {
           const data = d.data() as {
             assetId: string;
             assetName: string;
             tonerModel?: string;
             roomName?: string;
             campusName?: string;
+            requesterName?: string;
           };
           return {
             id: `ink-${d.id}`,
-            title: `Yêu cầu thay mực: ${data.assetName}`,
-            sub: `${data.tonerModel ? `Mã mực: ${data.tonerModel} • ` : ''}${data.roomName || data.campusName || 'Quét QR'}`,
+            inkDocId: d.id,
+            isInk: true,
+            title: `Hết mực: ${data.assetName}`,
+            sub: `${data.tonerModel ? `Mã mực: ${data.tonerModel} • ` : ''}${data.roomName || data.campusName || 'Quét QR'}${data.requesterName ? ` (${data.requesterName})` : ''}`,
             href: `/assets/${data.assetId}`,
           };
         });
-        setAlerts([...inkAlerts, ...assetAlerts]);
-      } catch {
-        // Ignore if index or permissions pending
+        syncAlerts();
+      },
+      () => {
+        // Ignore permission errors if rules not deployed yet
       }
-    }
-    loadAlerts();
+    );
+
     return () => {
       active = false;
+      unsubscribeInk();
     };
   }, []);
 
@@ -483,20 +504,52 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       </div>
                     ) : (
                       alerts.map((al) => (
-                        <Link
+                        <div
                           key={al.id}
-                          href={al.href}
-                          onClick={() => setShowNotifications(false)}
-                          className="flex items-start gap-2.5 px-3 py-2.5 hover:bg-slate-50"
+                          className={`flex items-start justify-between gap-2 px-3 py-2.5 hover:bg-slate-50 ${
+                            al.isInk ? 'bg-red-50/50' : ''
+                          }`}
                         >
-                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
-                          <div className="min-w-0">
-                            <p className="truncate text-xs font-medium text-[#10243A]">
-                              {al.title}
-                            </p>
-                            <p className="text-[11px] text-slate-500">{al.sub}</p>
-                          </div>
-                        </Link>
+                          <Link
+                            href={al.href}
+                            onClick={() => setShowNotifications(false)}
+                            className="flex min-w-0 flex-1 items-start gap-2.5"
+                          >
+                            <AlertTriangle
+                              className={`mt-0.5 h-4 w-4 shrink-0 ${
+                                al.isInk ? 'text-red-600' : 'text-amber-500'
+                              }`}
+                            />
+                            <div className="min-w-0">
+                              <p
+                                className={`truncate text-xs font-medium ${
+                                  al.isInk ? 'text-red-700' : 'text-[#10243A]'
+                                }`}
+                              >
+                                {al.title}
+                              </p>
+                              <p className="text-[11px] text-slate-500">{al.sub}</p>
+                            </div>
+                          </Link>
+                          {al.isInk && al.inkDocId && (
+                            <button
+                              type="button"
+                              onClick={async (e) => {
+                                e.stopPropagation();
+                                try {
+                                  await updateDoc(doc(db, 'ink_requests', al.inkDocId!), {
+                                    status: 'Completed',
+                                  });
+                                } catch {
+                                  // ignore
+                                }
+                              }}
+                              className="shrink-0 rounded border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-[10px] font-medium text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                            >
+                              Đã thay
+                            </button>
+                          )}
+                        </div>
                       ))
                     )}
                   </div>
