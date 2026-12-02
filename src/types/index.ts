@@ -183,6 +183,11 @@ export interface Asset {
   speaker?: string;
   webcam?: string;
   ups?: string;
+  hardwareHistory?: {
+    changedAt: string;
+    changedBy: string;
+    changes: { field: string; oldValue: string; newValue: string }[];
+  }[];
   macAddress?: string;
   wifiMacAddress?: string;
   ipAddress?: string;

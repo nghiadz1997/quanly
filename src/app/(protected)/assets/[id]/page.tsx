@@ -594,8 +594,93 @@ function AssetDetailInner({ params }: { params: Promise<{ id: string }> }) {
       {/* Tab 2: Specs */}
       {activeTab === 'specs' && (
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-wrap items-center justify-between gap-2">
             <CardTitle>Thông số kỹ thuật &amp; Cấu hình</CardTitle>
+            {canEdit && (
+              <div className="flex flex-wrap items-center gap-2">
+                <a href="/NSG-Inventory.ps1" download="NSG-Inventory.ps1">
+                  <Button size="sm" variant="outline">
+                    <Download className="h-3.5 w-3.5" />
+                    Tải NSG-Inventory.ps1
+                  </Button>
+                </a>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md bg-[#0145C9] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#0138a3]">
+                  <Upload className="h-3.5 w-3.5" />
+                  Đồng bộ JSON cấu hình
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      e.target.value = '';
+                      if (!file || !asset) return;
+                      try {
+                        const text = await file.text();
+                        const data = JSON.parse(text) as Record<string, unknown>;
+                        const fieldMap: { key: keyof Asset; label: string }[] = [
+                          { key: 'cpu', label: 'CPU' },
+                          { key: 'ramCapacity', label: 'RAM' },
+                          { key: 'motherboard', label: 'Mainboard' },
+                          { key: 'gpu', label: 'Card màn hình' },
+                          { key: 'storageCapacity', label: 'Ổ cứng' },
+                          { key: 'ipAddress', label: 'IP' },
+                          { key: 'macAddress', label: 'MAC' },
+                          { key: 'operatingSystem', label: 'Windows / OS' },
+                          { key: 'monitorInfo', label: 'Màn hình' },
+                          { key: 'hostname', label: 'Hostname' },
+                          { key: 'serialNumber', label: 'Serial Number' },
+                        ];
+                        const updates: Record<string, unknown> = {};
+                        const changes: { field: string; oldValue: string; newValue: string }[] = [];
+                        for (const { key, label } of fieldMap) {
+                          const incoming = typeof data[key] === 'string' ? data[key].trim() : '';
+                          if (!incoming) continue;
+                          const current = String(asset[key] || '').trim();
+                          if (current !== incoming) {
+                            updates[key] = incoming;
+                            if (current) {
+                              changes.push({ field: label, oldValue: current, newValue: incoming });
+                            }
+                          }
+                        }
+                        if (Object.keys(updates).length === 0) {
+                          toast.info('Cấu hình máy không có thay đổi nào so với hệ thống.');
+                          return;
+                        }
+                        const nextHistory = [...(asset.hardwareHistory || [])];
+                        if (changes.length > 0) {
+                          nextHistory.unshift({
+                            changedAt: new Date().toISOString(),
+                            changedBy: userProfile?.displayName || 'Admin',
+                            changes,
+                          });
+                          updates.hardwareHistory = nextHistory;
+                        }
+                        await updateDoc(doc(db, 'assets', asset.id), {
+                          ...updates,
+                          updatedAt: serverTimestamp(),
+                        });
+                        setAsset((prev) =>
+                          prev ? ({ ...prev, ...updates } as Asset) : prev
+                        );
+                        if (changes.length > 0) {
+                          toast.warning(
+                            `Phát hiện ${changes.length} thay đổi cấu hình: ${changes
+                              .map((c) => `${c.field}: ${c.oldValue} → ${c.newValue}`)
+                              .join(', ')}`
+                          );
+                        } else {
+                          toast.success('Đã đồng bộ cấu hình từ file JSON!');
+                        }
+                      } catch {
+                        toast.error('File JSON không hợp lệ hoặc không thể đọc.');
+                      }
+                    }}
+                  />
+                </label>
+              </div>
+            )}
           </CardHeader>
           <CardContent className="space-y-5 text-xs">
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
