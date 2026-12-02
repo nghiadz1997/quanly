@@ -158,16 +158,9 @@ function PublicAssetLookupInner({
               <p className="text-[10px] text-slate-300">Tra cứu thiết bị qua QR</p>
             </div>
           </div>
-          {isAuthenticated ? (
+          {isAuthenticated && (
             <Link href={`/assets/${asset.id}`}>
               <Button size="sm">Mở quản trị</Button>
-            </Link>
-          ) : (
-            <Link href="/login">
-              <Button size="sm" variant="outline" className="border-white/20 bg-white/10 text-white hover:bg-white/20">
-                <LogIn className="h-3.5 w-3.5" />
-                Đăng nhập
-              </Button>
             </Link>
           )}
         </div>
@@ -403,7 +396,7 @@ function PublicAssetLookupInner({
         )}
 
         {/* Authenticated-only sensitive information */}
-        {isAuthenticated ? (
+        {isAuthenticated && (
           <div className="rounded-lg border border-emerald-200 bg-white p-4 shadow-xs space-y-2.5 text-xs">
             <h2 className="font-semibold text-emerald-800 flex items-center gap-1.5">
               <ShieldCheck className="h-4 w-4" />
@@ -424,15 +417,6 @@ function PublicAssetLookupInner({
                 <Button className="w-full" size="sm">
                   Mở hồ sơ quản trị đầy đủ
                 </Button>
-              </Link>
-            </div>
-          </div>
-        ) : (
-          <div className="rounded-lg border border-slate-200 bg-slate-100/70 p-4 text-center text-xs text-slate-600">
-            Thông tin nhạy cảm (Serial, IP, MAC, lịch sử bảo trì, giá mua) được ẩn với khách.
-            <div className="mt-2">
-              <Link href="/login" className="font-semibold text-[#0145C9] hover:underline">
-                Đăng nhập bằng tài khoản cán bộ IT để xem đầy đủ
               </Link>
             </div>
           </div>
